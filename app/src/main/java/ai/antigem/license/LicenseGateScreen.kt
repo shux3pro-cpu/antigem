@@ -46,7 +46,10 @@ fun LicenseGateScreen(
     deviceId: String,
     subtitle: String,
     allowDismiss: Boolean = false,
+    isActivated: Boolean = false,
     onDismiss: () -> Unit = {},
+    onDeactivated: (LicenseManager.LicenseStatus) -> Unit = {},
+    onTrialReset: (LicenseManager.LicenseStatus.Trial) -> Unit = {},
     onActivated: (LicenseManager.LicenseStatus.Activated) -> Unit
 ) {
     val context = LocalContext.current
@@ -167,13 +170,24 @@ fun LicenseGateScreen(
                 onClick = {
                     when (val res = LicenseManager.activate(context, keyInput)) {
                         is LicenseManager.ActivationResult.Success -> onActivated(res.status)
+                        is LicenseManager.ActivationResult.ResetSuccess -> onTrialReset(res.status)
                         is LicenseManager.ActivationResult.Error -> errorText = res.message
                     }
                 },
                 enabled = keyInput.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Activate")
+                Text("Activate / Apply Token")
+            }
+
+            if (isActivated) {
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { onDeactivated(LicenseManager.deactivate(context)) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Deactivate Current Key")
+                }
             }
 
             if (allowDismiss) {

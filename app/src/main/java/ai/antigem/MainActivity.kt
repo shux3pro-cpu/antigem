@@ -460,6 +460,10 @@ class MainActivity : ComponentActivity() {
                         deviceId = expiredStatus.deviceId,
                         subtitle = expiredStatus.reason,
                         allowDismiss = false,
+                        onTrialReset = {
+                            licenseStatus = it
+                            showActivationScreen = false
+                        },
                         onActivated = {
                             licenseStatus = it
                             showActivationScreen = false
@@ -470,9 +474,15 @@ class MainActivity : ComponentActivity() {
                 if (showActivationScreen) {
                     ai.antigem.license.LicenseGateScreen(
                         deviceId = licenseStatus.deviceId,
-                        subtitle = "Enter your Arcode license key to unlock permanently.",
+                        subtitle = "Enter your Arcode license key or reset token.",
                         allowDismiss = true,
+                        isActivated = licenseStatus is ai.antigem.license.LicenseManager.LicenseStatus.Activated,
                         onDismiss = { showActivationScreen = false },
+                        onDeactivated = { licenseStatus = it },
+                        onTrialReset = {
+                            licenseStatus = it
+                            showActivationScreen = false
+                        },
                         onActivated = {
                             licenseStatus = it
                             showActivationScreen = false

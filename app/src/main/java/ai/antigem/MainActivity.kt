@@ -440,6 +440,46 @@ class MainActivity : ComponentActivity() {
                 ai.antigem.ui.components.LocalTalkBackOn provides talkBackOnRoot
             ) {
             GeminiTheme(darkTheme = useDarkTheme) {
+                var licenseStatus by remember {
+                    mutableStateOf(ai.antigem.license.LicenseManager.getStatus(this@MainActivity))
+                }
+                var showActivationScreen by remember { mutableStateOf(false) }
+                LaunchedEffect(licenseStatus) {
+                    if (licenseStatus is ai.antigem.license.LicenseManager.LicenseStatus.Trial) {
+                        while (true) {
+                            kotlinx.coroutines.delay(60_000L)
+                            val updated = ai.antigem.license.LicenseManager.getStatus(this@MainActivity)
+                            licenseStatus = updated
+                            if (updated !is ai.antigem.license.LicenseManager.LicenseStatus.Trial) break
+                        }
+                    }
+                }
+                val expiredStatus = licenseStatus as? ai.antigem.license.LicenseManager.LicenseStatus.Expired
+                if (expiredStatus != null) {
+                    ai.antigem.license.LicenseGateScreen(
+                        deviceId = expiredStatus.deviceId,
+                        subtitle = expiredStatus.reason,
+                        allowDismiss = false,
+                        onActivated = {
+                            licenseStatus = it
+                            showActivationScreen = false
+                        }
+                    )
+                    return@GeminiTheme
+                }
+                if (showActivationScreen) {
+                    ai.antigem.license.LicenseGateScreen(
+                        deviceId = licenseStatus.deviceId,
+                        subtitle = "Enter your Arcode license key to unlock permanently.",
+                        allowDismiss = true,
+                        onDismiss = { showActivationScreen = false },
+                        onActivated = {
+                            licenseStatus = it
+                            showActivationScreen = false
+                        }
+                    )
+                    return@GeminiTheme
+                }
                 val mode = history.activeMode
                 val terminalPanes = remember { mutableStateMapOf<AppViewMode, Unit>() }
                 val teamsChat = if (mode == AppViewMode.TEAMS && history.top.teamsHistory?.top?.route?.usesChatSurface == true) {

@@ -7,14 +7,18 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
@@ -166,5 +170,55 @@ private fun guessMimeType(path: String): String {
         lower.endsWith(".wav") -> "audio/wav"
         lower.endsWith(".ogg") -> "audio/ogg"
         else -> "application/octet-stream"
+    }
+}
+
+@Composable
+fun BoxScope.ArcodeOverlayPills(
+    licenseStatus: ai.antigem.license.LicenseManager.LicenseStatus,
+    onOpenArcodeUi: () -> Unit,
+    onOpenLicense: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .align(Alignment.TopEnd)
+            .statusBarsPadding()
+            .padding(top = 56.dp, end = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Surface(
+            onClick = onOpenArcodeUi,
+            shape = RoundedCornerShape(16.dp),
+            tonalElevation = 4.dp,
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f)
+        ) {
+            Text(
+                text = "Arcode UI",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+            )
+        }
+        Surface(
+            onClick = onOpenLicense,
+            shape = RoundedCornerShape(16.dp),
+            tonalElevation = 4.dp,
+            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.92f)
+        ) {
+            val badge = when (licenseStatus) {
+                is ai.antigem.license.LicenseManager.LicenseStatus.Trial -> {
+                    val h = (licenseStatus.remainingMs / 3_600_000L).coerceAtLeast(0L)
+                    "Trial ${h}h"
+                }
+                is ai.antigem.license.LicenseManager.LicenseStatus.Activated -> "Pro"
+                is ai.antigem.license.LicenseManager.LicenseStatus.Expired -> "Locked"
+            }
+            Text(
+                text = badge,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+            )
+        }
     }
 }

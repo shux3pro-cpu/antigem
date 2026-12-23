@@ -8,7 +8,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -174,51 +174,53 @@ private fun guessMimeType(path: String): String {
 }
 
 @Composable
-fun BoxScope.ArcodeOverlayPills(
+fun ArcodeOverlayPills(
     licenseStatus: ai.antigem.license.LicenseManager.LicenseStatus,
     onOpenArcodeUi: () -> Unit,
     onOpenLicense: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .align(Alignment.TopEnd)
-            .statusBarsPadding()
-            .padding(top = 56.dp, end = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Surface(
-            onClick = onOpenArcodeUi,
-            shape = RoundedCornerShape(16.dp),
-            tonalElevation = 4.dp,
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f)
+    Box(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .statusBarsPadding()
+                .padding(top = 56.dp, end = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(
-                text = "Arcode UI",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-            )
-        }
-        Surface(
-            onClick = onOpenLicense,
-            shape = RoundedCornerShape(16.dp),
-            tonalElevation = 4.dp,
-            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.92f)
-        ) {
-            val badge = when (licenseStatus) {
-                is ai.antigem.license.LicenseManager.LicenseStatus.Trial -> {
-                    val h = (licenseStatus.remainingMs / 3_600_000L).coerceAtLeast(0L)
-                    "Trial ${h}h"
-                }
-                is ai.antigem.license.LicenseManager.LicenseStatus.Activated -> "Pro"
-                is ai.antigem.license.LicenseManager.LicenseStatus.Expired -> "Locked"
+            Surface(
+                onClick = onOpenArcodeUi,
+                shape = RoundedCornerShape(16.dp),
+                tonalElevation = 4.dp,
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f)
+            ) {
+                Text(
+                    text = "Arcode UI",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
             }
-            Text(
-                text = badge,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-            )
+            Surface(
+                onClick = onOpenLicense,
+                shape = RoundedCornerShape(16.dp),
+                tonalElevation = 4.dp,
+                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.92f)
+            ) {
+                val badge = when (licenseStatus) {
+                    is ai.antigem.license.LicenseManager.LicenseStatus.Trial -> {
+                        val h = (licenseStatus.remainingMs / 3_600_000L).coerceAtLeast(0L)
+                        "Trial ${h}h"
+                    }
+                    is ai.antigem.license.LicenseManager.LicenseStatus.Activated -> "Pro"
+                    is ai.antigem.license.LicenseManager.LicenseStatus.Expired -> "Locked"
+                }
+                Text(
+                    text = badge,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
         }
     }
 }

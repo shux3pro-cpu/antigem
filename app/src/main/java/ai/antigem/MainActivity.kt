@@ -444,6 +444,7 @@ class MainActivity : ComponentActivity() {
                     mutableStateOf(ai.antigem.license.LicenseManager.getStatus(this@MainActivity))
                 }
                 var showActivationScreen by remember { mutableStateOf(false) }
+                var showArcodeWebUi by remember { mutableStateOf(false) }
                 LaunchedEffect(licenseStatus) {
                     if (licenseStatus is ai.antigem.license.LicenseManager.LicenseStatus.Trial) {
                         while (true) {
@@ -488,6 +489,10 @@ class MainActivity : ComponentActivity() {
                             showActivationScreen = false
                         }
                     )
+                    return@GeminiTheme
+                }
+                if (showArcodeWebUi) {
+                    ai.antigem.ui.ArcodeWebScreen(onClose = { showArcodeWebUi = false })
                     return@GeminiTheme
                 }
                 val mode = history.activeMode
@@ -1055,6 +1060,48 @@ class MainActivity : ComponentActivity() {
                                     onDismiss = { showPageOverview = false },
                                     keepScroll = pageOverviewKeepScroll
                                 )
+                                Row(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .statusBarsPadding()
+                                        .padding(top = 56.dp, end = 12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Surface(
+                                        onClick = { showArcodeWebUi = true },
+                                        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                                        tonalElevation = 4.dp,
+                                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f)
+                                    ) {
+                                        Text(
+                                            text = "Arcode UI",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                    Surface(
+                                        onClick = { showActivationScreen = true },
+                                        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                                        tonalElevation = 4.dp,
+                                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.92f)
+                                    ) {
+                                        val badge = when (val st = licenseStatus) {
+                                            is ai.antigem.license.LicenseManager.LicenseStatus.Trial -> {
+                                                val h = (st.remainingMs / 3_600_000L).coerceAtLeast(0L)
+                                                "Trial ${h}h"
+                                            }
+                                            is ai.antigem.license.LicenseManager.LicenseStatus.Activated -> "Pro"
+                                            is ai.antigem.license.LicenseManager.LicenseStatus.Expired -> "Locked"
+                                        }
+                                        Text(
+                                            text = badge,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                }
                                 if (bottomNavigation.showPills && mode != null) ai.antigem.ui.components.FloatingSwitcherWidget(
                                     currentViewMode = history.activeMode,
                                     orientation = floatingSwitcherOrientation,

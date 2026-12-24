@@ -102,7 +102,7 @@ class ArcodeDesktopProxy(
             val request = Request(method, path, query, headers, body)
 
             when {
-                request.path == "/__arcode/preload.js" -> serveAsset(socket, "__arcode/preload.js")
+                request.path == "/__arcode/preload.js" -> serveAsset(socket, "$SHIM_DIR/preload.js")
                 request.path.startsWith("/__arcode/license") -> serveLicense(socket, request)
                 request.path == "/auth/connect" || request.path.startsWith("/auth/connect/") ->
                     serveAuthConnect(socket, request)
@@ -473,6 +473,11 @@ class ArcodeDesktopProxy(
     companion object {
         private const val TAG = "ArcodeDesktopProxy"
         private const val ASSET_ROOT = "arcode-ui"
+
+        // AAPT2's default ignoreAssetsPattern skips directories starting with '_', so the shim
+        // cannot live in "__arcode": it would be dropped from the APK at packaging time.
+        private const val SHIM_DIR = "arcode-shim"
+        private const val SHIM_URL = "/__arcode/preload.js"
         private const val PREFERRED_PORT = 8080
         private const val PAIRING_LENGTH = 12
         private const val MIN_LICENSE_LENGTH = 16
@@ -484,7 +489,7 @@ class ArcodeDesktopProxy(
         private const val KEY_PAIRING = "pairing_code"
 
         // No `defer`: the shim must define window.electron before the renderer module evaluates.
-        private const val SHIM_TAG = """<script type="text/javascript" src="/__arcode/preload.js"></script>"""
+        private const val SHIM_TAG = """<script type="text/javascript" src="$SHIM_URL"></script>"""
 
         private val HOP_HEADERS = setOf(
             "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",

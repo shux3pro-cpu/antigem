@@ -57,33 +57,5 @@
   <body class="antialiased overscroll-none text-12-regular overflow-hidden">
     <noscript>You need to enable JavaScript to run this app.</noscript>
     <div id="root" class="flex flex-col h-dvh"></div>
-    <!-- License gate overlay -->
-    <div id="license-gate" style="display:none;">
-      <div style="position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:9999;display:flex;align-items:center;justify-content:center;">
-        <div style="background:#1a1a2e;border:1px solid:#1f2937;border-radius:12px;padding:24px;max-width:400px;color:#f1f1f1;">
-          <div style="text-align:center;padding-bottom:24px;">
-            <div style="width:64px;height:64px;margin:0 auto;margin-bottom:16px;background:linear-gradient(135deg,#3b82f6,#1d4ed8;border-radius:16px;"></div>
-            <h2 style="margin:0 0 8px 0;font-size:20px;color:#f8fafc;">Arcode License</h2>
-            <p style="margin:0;opacity:0.8;font-size:14px;">Enter license key to activate</p>
-          </div>
-          <div style="margin:24px 0;">
-            <input id="license-key" type="text" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" 
-                   style="width:100%;padding:12px;font-size:14px;border:1px solid:#374151;border-radius:6px;background:#111827;color:#f9faff; margin-bottom:12px;">
-            <div id="license-status" style="height:20px;font-size:12px;opacity:0.7;"></div>
-          </div>
-          <div style="display:flex;gap:8px;">
-            <button id="activate-license" 
-                    style="flex:1;padding:12px;border:none;border-radius:6px;background:#3b82f6;color:white;font-size:14px;cursor:pointer;">
-              Activate
-            </button>
-            <button id="skip-license" 
-                    style="flex:1;padding:12px;border:none;border-radius:6px;background:#6b7280;color:white;font-size:14px;cursor:pointer;">
-              Skip
-            </button>
-          </div>
-          <p style="margin:16px 0 0 0;font-size:12px;opacity:0.6;text-align:center;">Or get a pairing code from Settings → Pairing</p>
-        </div>
-      </div>
-    </div>
   </body>
 </html>

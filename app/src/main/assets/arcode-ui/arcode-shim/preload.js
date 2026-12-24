@@ -222,64 +222,11 @@
   }
 
   // ---------------------------------------------------------------------------
-  // License gate (ported Arcode activation screen) + /auth/connect pairing.
+  // License status (the open-source build ships no activation server, so the UI
+  // opens directly; these accessors stay for the renderer's own settings page).
   // ---------------------------------------------------------------------------
-  var licenseShown = false;
-
-  function gate() { return document.getElementById('license-gate'); }
-
-  function hideGate() { var g = gate(); if (g) g.style.display = 'none'; }
-
-  function markActivated(key) {
-    try {
-      localStorage.setItem('arcode_license_key', key || '');
-      localStorage.setItem('arcode_license_activated', '1');
-    } catch (e) {}
-    hideGate();
-    window.dispatchEvent(new CustomEvent('arcode:license-activated', { detail: { valid: true, key: key } }));
-  }
-
-  function showLicenseGate() {
-    var g = gate();
-    if (!g || licenseShown) return;
-    licenseShown = true;
-    g.style.display = 'block';
-
-    var status = document.getElementById('license-status');
-    var activate = document.getElementById('activate-license');
-    var skip = document.getElementById('skip-license');
-
-    if (activate) activate.onclick = function () {
-      var input = document.getElementById('license-key');
-      var key = input ? input.value.trim() : '';
-      if (!key) { if (status) status.textContent = 'Please enter a license key'; return; }
-      rpc('arcode:license-full-key').then(function (result) {
-        if (result && result.activated) { markActivated(key); }
-        else { if (status) status.textContent = 'Invalid license key'; }
-      }).catch(function (err) {
-        if (status) status.textContent = 'License check failed: ' + (err.message || 'unknown');
-      });
-    };
-
-    if (skip) skip.onclick = function () {
-      try {
-        localStorage.setItem('arcode_license_activated', '0');
-        localStorage.setItem('arcode_license_skipped', '1');
-      } catch (e) {}
-      hideGate();
-      window.dispatchEvent(new CustomEvent('arcode:license-skipped'));
-    };
-  }
-
-  function checkLicense() {
-    var activated = null, skipped = null;
-    try {
-      activated = localStorage.getItem('arcode_license_activated');
-      skipped = localStorage.getItem('arcode_license_skipped');
-    } catch (e) {}
-    if (activated === '1' || skipped === '1') return;
-    if (document.readyState === 'complete') setTimeout(showLicenseGate, 400);
-    else window.addEventListener('load', function () { setTimeout(showLicenseGate, 400); }, { once: true });
+  function licenseStatus() {
+    return rpc('arcode:license-status');
   }
 
   function generatePairingCode() {
@@ -290,22 +237,15 @@
   }
 
   function tryPairingCode(code) {
-    return rpc('arcode:license-status').then(function (result) {
-      if (result && (result.activated || result.skipped)) {
-        markActivated(code);
-        return true;
-      }
-      return false;
+    return licenseStatus().then(function (result) {
+      return !!(result && (result.activated || result.skipped));
     });
   }
 
   window.__arcodeBridge = {
     rpc: rpc,
-    showLicenseGate: showLicenseGate,
-    checkLicense: checkLicense,
+    licenseStatus: licenseStatus,
     generatePairingCode: generatePairingCode,
     tryPairingCode: tryPairingCode
   };
-
-  checkLicense();
 })();

@@ -20,9 +20,9 @@ import java.util.concurrent.Executors
  * Responsibilities:
  *  1. Serves the bundled renderer (`assets/arcode-ui`) on `http://127.0.0.1:<port>`.
  *  2. Injects the preload/RPC shim into `index.html` (and every SPA route).
- *  3. Proxies `/api/*` (HTTP + SSE) and WebSocket upgrades to the authenticated bridge relay,
+ *  3. Proxies `/api` (HTTP + SSE) and WebSocket upgrades to the authenticated bridge relay,
  *     adding the framed auth header the relay expects.
- *  4. Implements the license gate and `/auth/connect/*` pairing natively (prefs-backed).
+ *  4. Implements the license gate and `/auth/connect` pairing natively (prefs-backed).
  */
 class ArcodeDesktopProxy(
     private val context: Context,
@@ -170,7 +170,9 @@ class ArcodeDesktopProxy(
         }
     }
 
-    /** The preload shim must run before the renderer module, so it is inserted right after <head>. */
+    /**
+     * The preload shim must run before the renderer module, so it is inserted right after head.
+     */
     private fun injectShim(html: String): String {
         if (html.contains(SHIM_TAG)) return html
         val tag = "$SHIM_TAG\n"

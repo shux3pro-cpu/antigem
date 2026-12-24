@@ -54,7 +54,7 @@ import kotlinx.coroutines.withContext
  * The ported Arcode Desktop UI.
  *
  * A local loopback proxy ([ArcodeDesktopProxy]) serves the bundled Electron renderer,
- * re-adds the preload shim to every page and relays `/api/*` plus WebSocket traffic to
+ * re-adds the preload shim to every page and relays `/api` plus WebSocket traffic to
  * the bridge. [ArcodeNativeBridge] answers the renderer's desktop IPC on `ArcodeNative`.
  */
 @SuppressLint("SetJavaScriptEnabled")

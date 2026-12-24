@@ -1,8 +1,10 @@
 package ai.antigem.ui
 
 import android.annotation.SuppressLint
+import android.content.Intent
+import android.net.Uri
+import android.util.Log
 import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -21,38 +23,91 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import ai.antigem.ui.arcode.ArcodeDesktopProxy
+import ai.antigem.ui.arcode.ArcodeNativeBridge
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-private const val ARCODE_HOST = "arcode.local"
-private const val ARCODE_BASE_URL = "https://$ARCODE_HOST/index.html"
-private const val ASSET_ROOT = "arcode-ui"
-
+/**
+ * The ported Arcode Desktop UI.
+ *
+ * A local loopback proxy ([ArcodeDesktopProxy]) serves the bundled Electron renderer,
+ * re-adds the preload shim to every page and relays `/api/*` plus WebSocket traffic to
+ * the bridge. [ArcodeNativeBridge] answers the renderer's desktop IPC on `ArcodeNative`.
+ */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun ArcodeWebScreen(
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
-    val webViewHolder = remember { arrayOfNulls<WebView>(1) }
+    val scope = rememberCoroutineScope()
+
+    var proxy by remember { mutableStateOf<ArcodeDesktopProxy?>(null) }
+    var bridge by remember { mutableStateOf<ArcodeNativeBridge?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(true) }
+
+    val webViewRef = remember { arrayOfNulls<WebView>(1) }
+
+    fun startProxy() {
+        loading = true
+        error = null
+        scope.launch {
+            try {
+                val started = withContext(Dispatchers.IO) { ArcodeDesktopProxy(context) }
+                proxy = started
+                bridge = ArcodeNativeBridge(
+                    context = context,
+                    webViewProvider = { webViewRef[0] },
+                    proxyBaseUrl = { started.baseUrl },
+                    onOpenExternal = { url ->
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        }
+                    },
+                )
+                loading = false
+                Log.d(TAG, "Arcode proxy ready at ${started.baseUrl}")
+            } catch (e: Exception) {
+                Log.e(TAG, "proxy start failed", e)
+                error = e.message ?: "Could not start the Arcode desktop proxy."
+                loading = false
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) { startProxy() }
+
+    DisposableEffect(Unit) {
+        onDispose { proxy?.stop() }
+    }
 
     BackHandler {
-        val wv = webViewHolder[0]
-        if (wv != null && wv.canGoBack()) {
-            wv.goBack()
-        } else {
-            onClose()
-        }
+        val view = webViewRef[0]
+        if (view != null && view.canGoBack()) view.goBack() else onClose()
     }
 
     Surface(
@@ -62,116 +117,101 @@ fun ArcodeWebScreen(
         color = MaterialTheme.colorScheme.background
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Surface(
-                tonalElevation = 2.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = onClose) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back to AntiGem"
+                            contentDescription = "Back to AntiGem",
                         )
                     }
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Arcode Web UI",
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                    Text(text = "Arcode Desktop", style = MaterialTheme.typography.titleMedium)
                 }
             }
 
-            AndroidView(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                factory = { ctx ->
-                    WebView(ctx).apply {
-                        webViewHolder[0] = this
-                        settings.apply {
-                            javaScriptEnabled = true
-                            domStorageEnabled = true
-                            databaseEnabled = true
-                            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                            mediaPlaybackRequiresUserGesture = false
-                            useWideViewPort = true
-                            loadWithOverviewMode = true
-                        }
-                        webViewClient = object : WebViewClient() {
-                            override fun shouldInterceptRequest(
-                                view: WebView,
-                                request: WebResourceRequest
-                            ): WebResourceResponse? {
-                                val url = request.url
-                                if (url.host != ARCODE_HOST) return null
-                                val rawPath = url.path?.trimStart('/').orEmpty()
-                                val assetPath = if (rawPath.isEmpty()) "index.html" else rawPath
-                                val fullPath = "$ASSET_ROOT/$assetPath"
-                                return try {
-                                    val stream = context.assets.open(fullPath)
-                                    val mime = guessMimeType(assetPath)
-                                    WebResourceResponse(
-                                        mime,
-                                        "utf-8",
-                                        200,
-                                        "OK",
-                                        mapOf("Access-Control-Allow-Origin" to "*"),
-                                        stream
-                                    )
-                                } catch (_: Exception) {
-                                    // SPA fallback to index.html for client-side routes without extension
-                                    if (!assetPath.contains('.')) {
+                contentAlignment = Alignment.Center,
+            ) {
+                val target = proxy?.baseUrl
+                val message = error
+
+                when {
+                    loading || (target == null && message == null) -> CircularProgressIndicator()
+
+                    message != null -> Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.padding(24.dp),
+                    ) {
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center,
+                        )
+                        Button(onClick = { startProxy() }) { Text("Try again") }
+                    }
+
+                    target != null -> AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { ctx ->
+                            WebView(ctx).apply {
+                                webViewRef[0] = this
+                                settings.javaScriptEnabled = true
+                                settings.domStorageEnabled = true
+                                settings.databaseEnabled = true
+                                settings.cacheMode = WebSettings.LOAD_DEFAULT
+                                settings.mediaPlaybackRequiresUserGesture = false
+                                settings.useWideViewPort = true
+                                settings.loadWithOverviewMode = true
+                                settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                                settings.allowFileAccess = false
+                                settings.allowContentAccess = false
+
+                                bridge?.let { addJavascriptInterface(it, "ArcodeNative") }
+
+                                webViewClient = object : WebViewClient() {
+                                    override fun shouldOverrideUrlLoading(
+                                        view: WebView?,
+                                        request: WebResourceRequest?,
+                                    ): Boolean {
+                                        val url = request?.url?.toString() ?: return false
+                                        if (url.startsWith(target)) return false
                                         runCatching {
-                                            WebResourceResponse(
-                                                "text/html",
-                                                "utf-8",
-                                                200,
-                                                "OK",
-                                                mapOf("Access-Control-Allow-Origin" to "*"),
-                                                context.assets.open("$ASSET_ROOT/index.html")
-                                            )
-                                        }.getOrNull()
-                                    } else {
-                                        null
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                        }
+                                        return true
+                                    }
+
+                                    override fun onPageFinished(view: WebView?, url: String?) {
+                                        super.onPageFinished(view, url)
+                                        // The renderer resolves the sidecar URL from DesktopEvents.
+                                        bridge?.emitSidecar()
                                     }
                                 }
+
+                                loadUrl(target)
                             }
-                        }
-                        loadUrl(ARCODE_BASE_URL)
-                    }
+                        },
+                        update = { view ->
+                            if (view.url == null) view.loadUrl(target)
+                        },
+                    )
                 }
-            )
+            }
         }
     }
 }
 
-private fun guessMimeType(path: String): String {
-    val lower = path.lowercase()
-    return when {
-        lower.endsWith(".html") -> "text/html"
-        lower.endsWith(".js") || lower.endsWith(".mjs") -> "application/javascript"
-        lower.endsWith(".css") -> "text/css"
-        lower.endsWith(".wasm") -> "application/wasm"
-        lower.endsWith(".json") -> "application/json"
-        lower.endsWith(".svg") -> "image/svg+xml"
-        lower.endsWith(".png") -> "image/png"
-        lower.endsWith(".jpg") || lower.endsWith(".jpeg") -> "image/jpeg"
-        lower.endsWith(".webp") -> "image/webp"
-        lower.endsWith(".ico") -> "image/x-icon"
-        lower.endsWith(".ttf") -> "font/ttf"
-        lower.endsWith(".woff") -> "font/woff"
-        lower.endsWith(".woff2") -> "font/woff2"
-        lower.endsWith(".mp3") -> "audio/mpeg"
-        lower.endsWith(".wav") -> "audio/wav"
-        lower.endsWith(".ogg") -> "audio/ogg"
-        else -> "application/octet-stream"
-    }
-}
+private const val TAG = "ArcodeWebScreen"
 
 @Composable
 fun ArcodeOverlayPills(
